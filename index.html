@@ -183,8 +183,8 @@
               <option value="unidad">Unidades</option>
             </select>
           </label>
-          <label><span id="lblCantidad">Kg</span> <input id="pCantidad" type="number" min="0" step="0.001" required inputmode="decimal"></label>
-          <label><span id="lblPrecio">Precio por kg</span> <input id="pPrecio" type="number" min="0" step="0.01" required inputmode="decimal"></label>
+          <label><span id="lblCantidad">Kg</span> <input id="pCantidad" type="text" required inputmode="decimal" autocomplete="off"></label>
+          <label><span id="lblPrecio">Precio por kg</span> <input id="pPrecio" type="text" required inputmode="decimal" autocomplete="off"></label>
           <button class="primario" type="submit" id="btnProducto">Agregar</button>
         </form>
         <div class="error" id="errProducto"></div>
@@ -203,15 +203,15 @@
             <span class="etiqueta">Presentación</span>
             <div class="formatos" id="formatos"></div>
           </div>
-          <label id="campoBolsas" class="ancho">Cantidad <input id="vBolsas" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
-          <label id="campoKg" class="ancho oculto"><span id="lblKg">Kg</span> <input id="vKg" type="number" min="0.001" step="0.001" inputmode="decimal" placeholder="Ej: 0,75"></label>
+          <label id="campoBolsas" class="ancho">Cantidad <input id="vBolsas" type="text" value="1" inputmode="numeric" autocomplete="off"></label>
+          <label id="campoKg" class="ancho oculto"><span id="lblKg">Kg</span> <input id="vKg" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej: 0,75"></label>
           <div class="fila-precio ancho">
-            <label>Precio $ <input id="vPrecio" type="number" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Precio $ <input id="vPrecio" type="text" inputmode="decimal" autocomplete="off"></label>
             <button type="button" class="regalo" id="btnRegalo">🎁 Regalo</button>
           </div>
           <div class="total-venta oculto" id="totalVenta"></div>
-          <label>Pagó $ <input id="vPago" type="number" min="0" step="0.01" inputmode="decimal"></label>
-          <label>Debe $ <input id="vDebe" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>Pagó $ <input id="vPago" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label>Debe $ <input id="vDebe" type="text" inputmode="decimal" autocomplete="off"></label>
           <div class="ancho" id="bloqueMedio">
             <span class="etiqueta">¿Cómo pagó?</span>
             <div class="formatos medios">
@@ -258,6 +258,18 @@ const kilos = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 3 
 const cant = (n, unidad) => unidad === 'unidad'
   ? `${Number(n).toLocaleString('es-AR')} ${Number(n) === 1 ? 'unidad' : 'unidades'}`
   : kilos(n);
+// Lee un número escrito como en Argentina: "0,5", "2,75" (y también "0.5").
+// Con plata (dinero = true) el punto puede ser de miles: "18.500" = 18500, "1.234,5" = 1234,5.
+// Devuelve NaN si está vacío o no es un número.
+function leerNum(txt, dinero = false) {
+  let s = String(txt ?? '').trim().replace(/[\s$]/g, '');
+  if (s === '') return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (dinero && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return /^\d*\.?\d+$/.test(s) ? Number(s) : NaN;
+}
+// Número para mostrar en un campo, con coma decimal ("0,36"); vacío si no hay
+const aTexto = n => (n == null || n === '' || isNaN(n)) ? '' : String(Number(n)).replace('.', ',');
 const escapar = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let db = null;
@@ -449,8 +461,8 @@ function renderProductos() {
     const filaPresentacion = f => `
       <tr data-id="${f.id}">
         <td><input class="f-nombre" value="${escapar(f.nombre)}"></td>
-        <td data-label="${unidadCol}"><input class="f-kg" type="number" min="${paso}" step="${paso}" inputmode="decimal" value="${f.kg ?? ''}" placeholder="falta"></td>
-        <td data-label="Precio"><input class="f-precio" type="number" min="0" step="0.01" inputmode="decimal" value="${f.precio ?? ''}" placeholder="${precioPor}"></td>
+        <td data-label="${unidadCol}"><input class="f-kg" type="text" inputmode="decimal" autocomplete="off" value="${aTexto(f.kg)}" placeholder="falta"></td>
+        <td data-label="Precio"><input class="f-precio" type="text" inputmode="decimal" autocomplete="off" value="${aTexto(f.precio)}" placeholder="${precioPor}"></td>
         <td class="num">
           <button class="link editar" onclick="guardarFormato('${f.id}', this)">Guardar</button>
           <button class="link borrar" onclick="borrarFormato('${f.id}', this)">Borrar</button>
@@ -478,8 +490,8 @@ function renderProductos() {
           <tfoot>
             <tr>
               <td><input class="f-nombre" placeholder="Nueva presentación"></td>
-              <td data-label="${unidadCol}"><input class="f-kg" type="number" min="${paso}" step="${paso}" inputmode="decimal" placeholder="${porUnidad ? 'unid.' : 'kg'}"></td>
-              <td data-label="Precio"><input class="f-precio" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${precioPor}"></td>
+              <td data-label="${unidadCol}"><input class="f-kg" type="text" inputmode="decimal" autocomplete="off" placeholder="${porUnidad ? 'unid.' : 'kg'}"></td>
+              <td data-label="Precio"><input class="f-precio" type="text" inputmode="decimal" autocomplete="off" placeholder="${precioPor}"></td>
               <td class="num"><button class="link editar" onclick="agregarPresentacion('${p.id}', this)">Agregar</button></td>
             </tr>
           </tfoot>
@@ -539,7 +551,7 @@ function renderDeudas() {
         </div>
         ${cobro?.id === d.id ? `
           <div class="cobro">
-            <label>Cobrar $ <input id="cMonto" type="number" min="0.01" step="0.01" inputmode="decimal" value="${cobro.monto}" oninput="cobro.monto = this.value"></label>
+            <label>Cobrar $ <input id="cMonto" type="text" inputmode="decimal" autocomplete="off" value="${aTexto(leerNum(cobro.monto, true))}" oninput="cobro.monto = this.value"></label>
             <button class="link" onclick="cobro = null; renderDeudas()">Cancelar</button>
             <div class="formatos medios">
               <label><input type="radio" name="cMedio" value="efectivo" ${cobro.medio === 'efectivo' ? 'checked' : ''} onchange="cobro.medio = this.value"><span>💵 Efectivo</span></label>
@@ -558,7 +570,7 @@ function abrirCobro(id) {
 }
 
 async function confirmarCobro() {
-  const monto = parseFloat(cobro.monto);
+  const monto = leerNum(cobro.monto, true);
   if (!(monto > 0)) { $('errCobro').textContent = 'Poné cuánto pagó.'; return; }
   if (!cobro.medio) { $('errCobro').textContent = 'Elegí si pagó en efectivo o por transferencia.'; return; }
   $('btnCobrar').blur();
@@ -573,7 +585,6 @@ function actualizarFormProducto() {
   const porUnidad = $('pUnidad').value === 'unidad';
   $('lblCantidad').textContent = porUnidad ? 'Unidades' : 'Kg';
   $('lblPrecio').textContent = porUnidad ? 'Precio por unidad' : 'Precio por kg';
-  $('pCantidad').step = porUnidad ? '1' : '0.001';
   $('pCantidad').inputMode = porUnidad ? 'numeric' : 'decimal';
 }
 $('pUnidad').addEventListener('change', actualizarFormProducto);
@@ -591,10 +602,10 @@ $('formProducto').addEventListener('submit', async e => {
   e.preventDefault();
   const nombre = $('pNombre').value.trim();
   const unidad = $('pUnidad').value;
-  const cantidad = parseFloat($('pCantidad').value);
-  const precio = parseFloat($('pPrecio').value);
+  const cantidad = leerNum($('pCantidad').value);
+  const precio = leerNum($('pPrecio').value, true);
   if (!nombre || isNaN(cantidad) || cantidad < 0 || isNaN(precio) || precio < 0) {
-    $('errProducto').textContent = 'Revisá los datos ingresados.';
+    $('errProducto').textContent = 'Revisá la cantidad y el precio: tienen que ser números (podés usar coma, ej: 0,5).';
     return;
   }
   if (unidad === 'unidad' && !Number.isInteger(cantidad)) {
@@ -613,8 +624,8 @@ function editarProducto(id) {
   $('pNombre').value = p.nombre;
   $('pUnidad').value = p.unidad;
   $('pUnidad').disabled = false;
-  $('pCantidad').value = p.cantidad;
-  $('pPrecio').value = p.precio;
+  $('pCantidad').value = aTexto(p.cantidad);
+  $('pPrecio').value = aTexto(p.precio);
   actualizarFormProducto();
   $('tituloForm').textContent = 'Editar producto';
   $('btnProducto').textContent = 'Guardar';
@@ -645,8 +656,8 @@ function leerFormato(fila) {
   const nombre = fila.querySelector('.f-nombre').value.trim();
   const kgTxt = fila.querySelector('.f-kg').value;
   const precioTxt = fila.querySelector('.f-precio').value;
-  const kg = kgTxt === '' ? null : parseFloat(kgTxt);
-  const precio = precioTxt === '' ? null : parseFloat(precioTxt);
+  const kg = kgTxt.trim() === '' ? null : leerNum(kgTxt);
+  const precio = precioTxt.trim() === '' ? null : leerNum(precioTxt, true);
   if (!nombre) return { error: 'La presentación necesita un nombre.' };
   if (kg !== null && !(kg > 0)) return { error: 'La cantidad tiene que ser mayor a 0.' };
   if (precio !== null && !(precio >= 0)) return { error: 'Revisá el precio.' };
@@ -690,11 +701,11 @@ function datosVenta() {
   let kg, sugerido, descripcion;
   if (!f) {
     // "Otro" / "Unidades": la cantidad se escribe a mano, en la unidad del producto
-    kg = parseFloat($('vKg').value);
+    kg = leerNum($('vKg').value);
     sugerido = p ? kg * Number(p.precio) : NaN;
     descripcion = p?.unidad === 'unidad' ? (kg === 1 ? '1 unidad' : `${kg} unidades`) : 'Otro';
   } else {
-    const bolsas = parseInt($('vBolsas').value, 10);
+    const bolsas = leerNum($('vBolsas').value);
     kg = f.kg == null ? NaN : Number(f.kg) * bolsas;
     sugerido = f.precio != null ? Number(f.precio) * bolsas : (p ? kg * Number(p.precio) : NaN);
     descripcion = f.nombre + (bolsas > 1 ? ` x${bolsas}` : '');
@@ -711,7 +722,6 @@ function actualizarVenta(recalcularTotal = true) {
   $('campoBolsas').classList.toggle('oculto', !f);
   $('campoKg').classList.toggle('oculto', !!f);
   $('lblKg').textContent = porUnidad ? 'Unidades' : 'Kg';
-  $('vKg').step = porUnidad ? '1' : '0.001';
   $('vKg').placeholder = porUnidad ? 'Ej: 3' : 'Ej: 0,75';
   // Al cambiar producto, presentación o cantidad: se propone el precio y que pagó todo
   if (recalcularTotal) {
@@ -743,7 +753,7 @@ function actualizarVenta(recalcularTotal = true) {
 //   ya lo haya escrito la persona: ahí se respetan los dos y el precio pasa a ser la suma
 //   (así 0 y 0 es un regalo). Si lo escrito supera el precio, el precio sube.
 let tocado = { pago: false, debe: false };
-const numero = id => Math.max(0, parseFloat($(id).value) || 0);
+const numero = id => Math.max(0, leerNum($(id).value, true) || 0);
 const redondear = n => Math.round(n * 100) / 100;
 function mostrarTotalVenta() {
   const precio = numero('vPrecio');
@@ -762,7 +772,7 @@ $('btnRegalo').addEventListener('click', () => {
   mostrarTotalVenta();
 });
 $('vPrecio').addEventListener('input', () => {
-  $('vPago').value = numero('vPrecio');
+  $('vPago').value = aTexto(numero('vPrecio'));
   $('vDebe').value = 0;
   tocado = { pago: false, debe: false };
   mostrarTotalVenta();
@@ -772,10 +782,10 @@ function editarPagoODebe(este, otro) {
   const yaTocado = tocado[otro === 'vPago' ? 'pago' : 'debe'];
   const valor = numero(este);
   if (yaTocado) {
-    $('vPrecio').value = redondear(valor + numero(otro));
+    $('vPrecio').value = aTexto(redondear(valor + numero(otro)));
   } else {
-    if (valor > numero('vPrecio')) $('vPrecio').value = valor;
-    $(otro).value = redondear(numero('vPrecio') - valor);
+    if (valor > numero('vPrecio')) $('vPrecio').value = aTexto(valor);
+    $(otro).value = aTexto(redondear(numero('vPrecio') - valor));
   }
   mostrarTotalVenta();
 }
@@ -804,7 +814,8 @@ $('formVenta').addEventListener('submit', async e => {
   const medio = document.querySelector('input[name="medio"]:checked')?.value || null;
   if (!p) { $('errVenta').textContent = 'Elegí un producto.'; return; }
   if (f && f.kg == null) { $('errVenta').textContent = `Falta cargar cuánto descuenta "${f.nombre}" (Stock, tarjeta de ${p.nombre}).`; return; }
-  if (!(kg > 0)) { $('errVenta').textContent = 'Revisá la cantidad.'; return; }
+  if (f && !(Number.isInteger(leerNum($('vBolsas').value)) && leerNum($('vBolsas').value) >= 1)) { $('errVenta').textContent = 'La cantidad tiene que ser un número entero (1, 2, 3…).'; return; }
+  if (!(kg > 0)) { $('errVenta').textContent = `Escribí ${p.unidad === 'unidad' ? 'cuántas unidades' : 'cuántos kg'} (podés usar coma, ej: 0,5).`; return; }
   if (p.unidad === 'unidad' && !Number.isInteger(kg)) { $('errVenta').textContent = 'Las unidades tienen que ser un número entero.'; return; }
   if (kg > Number(p.cantidad)) { $('errVenta').textContent = `Solo hay ${cant(p.cantidad, p.unidad)} en stock.`; return; }
   if (pago > 0 && !medio) { $('errVenta').textContent = 'Elegí si pagó en efectivo o por transferencia.'; return; }
