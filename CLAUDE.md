@@ -7,6 +7,7 @@ App interna de un emprendimiento de chipa para cargar stock y ventas. La usan va
 - **Todo el frontend es `index.html`**: HTML + CSS + JS sin build ni dependencias locales. `supabase-js` v2 se carga desde jsDelivr; SheetJS (para "Descargar Excel") se carga recién al tocar el botón.
 - **Base de datos: Supabase**, proyecto `chipa-app` (id `larilavpjbbbtldfeedw`, región São Paulo). La URL y la clave *publishable* están al principio del script de `index.html`; esa clave es pública por diseño.
 - **`supabase.sql`** describe el esquema completo actual (tablas, vista, funciones, permisos). Si cambiás la base, actualizalo también.
+- **Supabase gratis pausa el proyecto tras una semana sin uso.** `.github/workflows/mantener-activa.yml` lo consulta lunes y jueves para evitarlo. Si igual aparece pausado (estado `INACTIVE`), reactivarlo con `restore_project`.
 - **Publicación: GitHub Pages** desde la rama `main` (raíz). Cada `git push` a `main` publica en https://clubdelacro1.github.io/Chipa-app/ en uno o dos minutos.
 
 ## Datos
