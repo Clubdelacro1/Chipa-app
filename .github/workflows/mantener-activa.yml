@@ -1,0 +1,37 @@
+# Mantiene activa la base de datos de Supabase.
+# En el plan gratis, Supabase pausa el proyecto si pasa una semana sin actividad.
+# Esta tarea corre sola en GitHub dos veces por semana y hace una consulta a la base.
+name: Mantener activa la base
+
+on:
+  schedule:
+    - cron: '0 13 * * 1,4'   # lunes y jueves, 10:00 de Argentina
+  workflow_dispatch:          # también se puede correr a mano desde la pestaña Actions
+
+permissions:
+  contents: write
+
+jobs:
+  mantener:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base
+        run: |
+          # La clave es la "publishable" que ya está en index.html: es pública por diseño
+          curl -fsS --retry 3 --retry-delay 20 \
+            "https://larilavpjbbbtldfeedw.supabase.co/rest/v1/productos?select=id&limit=1" \
+            -H "apikey: sb_publishable_9quNETylXglsAZP0iRc6NQ_ydcZNXR_"
+
+      # GitHub apaga las tareas programadas de un repositorio que pasa 60 días sin cambios.
+      # Si hace más de 45 días que nadie sube nada, se sube un cambio vacío para que siga corriendo.
+      - uses: actions/checkout@v4
+      - name: Evitar que GitHub apague esta tarea
+        run: |
+          dias=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          echo "Días desde el último cambio: $dias"
+          if [ "$dias" -ge 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Mantener activa la tarea automática"
+            git push
+          fi
