@@ -1,12 +1,14 @@
 # Mantiene activa la base de datos de Supabase.
 # En el plan gratis, Supabase pausa el proyecto si pasa una semana sin actividad.
-# Esta tarea corre sola en GitHub dos veces por semana y hace una consulta a la base.
+# Esta tarea corre sola en GitHub todos los días y registra un "latido" en la base
+# (escribe la fecha en la tabla latido): una lectura vacía no le alcanzaba a Supabase
+# para considerar que la app estaba en uso.
 name: Mantener activa la base
 
 on:
   schedule:
-    - cron: '0 13 * * 1,4'   # lunes y jueves, 10:00 de Argentina
-  workflow_dispatch:          # también se puede correr a mano desde la pestaña Actions
+    - cron: '0 12 * * *'   # todos los días, 9:00 de Argentina
+  workflow_dispatch:        # también se puede correr a mano desde la pestaña Actions
 
 permissions:
   contents: write
@@ -15,12 +17,13 @@ jobs:
   mantener:
     runs-on: ubuntu-latest
     steps:
-      - name: Consultar la base
+      - name: Registrar actividad en la base
         run: |
           # La clave es la "publishable" que ya está en index.html: es pública por diseño
-          curl -fsS --retry 3 --retry-delay 20 \
-            "https://larilavpjbbbtldfeedw.supabase.co/rest/v1/productos?select=id&limit=1" \
-            -H "apikey: sb_publishable_9quNETylXglsAZP0iRc6NQ_ydcZNXR_"
+          curl -fsS --retry 5 --retry-delay 30 --retry-all-errors -X POST \
+            "https://larilavpjbbbtldfeedw.supabase.co/rest/v1/rpc/latido" \
+            -H "apikey: sb_publishable_9quNETylXglsAZP0iRc6NQ_ydcZNXR_" \
+            -H "Content-Type: application/json" -d '{}'
 
       # GitHub apaga las tareas programadas de un repositorio que pasa 60 días sin cambios.
       # Si hace más de 45 días que nadie sube nada, se sube un cambio vacío para que siga corriendo.

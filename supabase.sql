@@ -69,20 +69,29 @@ select id, fecha, cliente, nombre, formato, cantidad, unidad, total, pagado, tot
 from ventas
 where total > pagado;
 
--- ---------- Seguridad: solo usuarios logueados ----------
+-- ---------- Acceso: sin login (decisión de Rober, diciembre 2026) ----------
+-- Cualquiera con la dirección de la app puede leer y escribir (rol anon = clave publishable).
 alter table productos enable row level security;
 alter table ventas    enable row level security;
 alter table formatos  enable row level security;
 alter table pagos     enable row level security;
-create policy "usuarios logueados" on pagos
-  for all to authenticated using (true) with check (true);
+create policy "acceso libre" on productos for all to anon, authenticated using (true) with check (true);
+create policy "acceso libre" on ventas    for all to anon, authenticated using (true) with check (true);
+create policy "acceso libre" on formatos  for all to anon, authenticated using (true) with check (true);
+create policy "acceso libre" on pagos     for all to anon, authenticated using (true) with check (true);
+grant select, insert, update, delete on productos, ventas, formatos, pagos to anon;
+grant select on resumen, deudas to anon;
 
-create policy "usuarios logueados" on productos
-  for all to authenticated using (true) with check (true);
-create policy "usuarios logueados" on ventas
-  for all to authenticated using (true) with check (true);
-create policy "usuarios logueados" on formatos
-  for all to authenticated using (true) with check (true);
+-- Latido: la tarea automática de GitHub lo llama todos los días para que Supabase vea
+-- actividad y no pause el proyecto (una lectura vacía no alcanzaba).
+create table latido (id integer primary key default 1 check (id = 1), ultimo timestamptz not null default now(), veces bigint not null default 0);
+insert into latido default values;
+alter table latido enable row level security;
+create function latido() returns timestamptz language sql security definer set search_path = public as $$
+  update latido set ultimo = now(), veces = veces + 1 where id = 1 returning ultimo;
+$$;
+revoke execute on function latido() from public;
+grant execute on function latido() to anon, authenticated;
 
 -- ---------- Operaciones ----------
 -- Cargar stock: si el producto ya existe suma la cantidad y actualiza el precio
@@ -106,7 +115,7 @@ returns void language sql set search_path = public as $$
   select cargar_stock(p_nombre => p_nombre, p_cantidad => p_kg, p_precio => p_precio, p_unidad => 'kg');
 $$;
 revoke execute on function cargar_stock(text, numeric, numeric) from public, anon;
-grant  execute on function cargar_stock(text, numeric, numeric) to authenticated;
+grant  execute on function cargar_stock(text, numeric, numeric) to anon, authenticated;
 
 -- Registrar venta: descuenta del stock en una sola operación (evita vender lo que no hay
 -- aunque dos personas carguen ventas al mismo tiempo). p_kg es la cantidad en la unidad
@@ -203,11 +212,11 @@ revoke execute on function registrar_venta(uuid, numeric, numeric, text, text)  
 revoke execute on function anular_venta(uuid)                                   from public, anon;
 revoke execute on function registrar_venta(uuid, numeric, numeric, text, text, numeric, text) from public, anon;
 revoke execute on function registrar_cobro(uuid, numeric, text)                 from public, anon;
-grant  execute on function cargar_stock(text, numeric, numeric, text)                to authenticated;
-grant  execute on function registrar_venta(uuid, numeric, numeric, text, text)  to authenticated;
-grant  execute on function anular_venta(uuid)                                   to authenticated;
-grant  execute on function registrar_venta(uuid, numeric, numeric, text, text, numeric, text) to authenticated;
-grant  execute on function registrar_cobro(uuid, numeric, text)                 to authenticated;
+grant  execute on function cargar_stock(text, numeric, numeric, text)                to anon, authenticated;
+grant  execute on function registrar_venta(uuid, numeric, numeric, text, text)  to anon, authenticated;
+grant  execute on function anular_venta(uuid)                                   to anon, authenticated;
+grant  execute on function registrar_venta(uuid, numeric, numeric, text, text, numeric, text) to anon, authenticated;
+grant  execute on function registrar_cobro(uuid, numeric, text)                 to anon, authenticated;
 
 -- ---------- Tiempo real: que todos vean los cambios al instante ----------
 alter publication supabase_realtime add table productos, ventas, formatos, pagos;

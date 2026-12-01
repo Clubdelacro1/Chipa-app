@@ -128,7 +128,6 @@
 <header>
   <div class="fila">
     <h1><img src="logo-barra.png" alt="" class="logo-barra"> Chipá de Una</h1>
-    <div class="usuario oculto" id="barraUsuario"><span id="emailUsuario"></span><button id="btnSalir">Salir</button></div>
   </div>
 </header>
 <main>
@@ -137,15 +136,6 @@
     Falta configurar Supabase: completá <code>SUPABASE_URL</code> y <code>SUPABASE_KEY</code> al principio del script de este archivo.
   </div>
 
-  <!-- LOGIN -->
-  <form class="login card oculto" id="pantallaLogin">
-    <img src="logo.jpg" alt="Chipá de Una — chipá congelado para hornear" class="logo-login">
-    <h2>Ingresar</h2>
-    <label>Email <input id="lEmail" type="email" required autocomplete="username"></label>
-    <label>Contraseña <input id="lClave" type="password" required autocomplete="current-password"></label>
-    <button class="primario" type="submit" id="btnEntrar">Entrar</button>
-    <div class="error" id="errLogin"></div>
-  </form>
 
   <!-- APP -->
   <div class="oculto" id="pantallaApp">
@@ -282,8 +272,7 @@ let editandoId = null;
 let canal = null;
 
 function mostrar(pantalla) {
-  for (const id of ['pantallaConfig', 'pantallaLogin', 'pantallaApp']) $(id).classList.toggle('oculto', id !== pantalla);
-  $('barraUsuario').classList.toggle('oculto', pantalla !== 'pantallaApp');
+  for (const id of ['pantallaConfig', 'pantallaApp']) $(id).classList.toggle('oculto', id !== pantalla);
 }
 
 // Ejecuta un pedido a Supabase. Si llega sin sesión (pasa cuando el celular deja la
@@ -295,14 +284,11 @@ async function conSesion(fn) {
   if (res.error && res.error.code === 'PGRST202') {
     return { error: { message: 'La app se actualizó: recargá la página para seguir.' } };
   }
-  const sinSesion = res.error && (res.status === 401 || res.error.code === '42501');
-  if (!sinSesion) return res;
-  const { data } = await db.auth.refreshSession();
-  if (!data.session) {
-    await db.auth.signOut();
-    return { error: { message: 'Tu sesión venció. Volvé a entrar.' } };
+  // Sin permiso: pasa si la base está pausada o arrancando
+  if (res.error && (res.status === 401 || res.error.code === '42501')) {
+    return { error: { message: 'No se pudo guardar. Esperá un minuto y probá de nuevo.' } };
   }
-  return fn();
+  return res;
 }
 
 // Ejecuta una acción deshabilitando el botón y mostrando el error si falla
@@ -351,9 +337,6 @@ function confirmarEnBoton(boton, fn) {
 async function cargarDatos() {
   // Sin sesión la base devuelve listas vacías (sin error) y la app mostraría todo en cero:
   // primero nos aseguramos de tener sesión, renovándola si hace falta.
-  let { data: { session } } = await db.auth.getSession();
-  if (!session) ({ data: { session } } = await db.auth.refreshSession());
-  if (!session) { await db.auth.signOut(); return; }
 
   const [p, v, r, f, d] = await Promise.all([
     db.from('productos').select('*').order('nombre'),
@@ -985,30 +968,6 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   $(b.dataset.tab).classList.add('activo');
 }));
 
-// ----- Login -----
-$('pantallaLogin').addEventListener('submit', async e => {
-  e.preventDefault();
-  $('errLogin').textContent = '';
-  $('btnEntrar').disabled = true;
-  const { error } = await db.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lClave').value });
-  $('btnEntrar').disabled = false;
-  if (error) $('errLogin').textContent = 'Email o contraseña incorrectos.';
-});
-$('btnSalir').addEventListener('click', () => db.auth.signOut());
-
-async function alCambiarSesion(sesion) {
-  if (sesion) {
-    $('emailUsuario').textContent = sesion.user.email;
-    mostrar('pantallaApp');
-    if (!canal) escucharCambios();
-    await cargarDatos();
-  } else {
-    if (canal) { db.removeChannel(canal); canal = null; }
-    $('pantallaLogin').reset();
-    mostrar('pantallaLogin');
-  }
-}
-
 // Al volver a la app después de un rato, trae los datos frescos
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && canal) cargarDatos();
@@ -1028,12 +987,12 @@ $('btnActualizar').addEventListener('click', () => {
 if (SUPABASE_URL.startsWith('PEGAR') || SUPABASE_KEY.startsWith('PEGAR')) {
   mostrar('pantallaConfig');
 } else {
-  db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  // setTimeout evita llamar a Supabase dentro del propio callback de auth
-  db.auth.onAuthStateChange((evento, sesion) => {
-    if (evento === 'TOKEN_REFRESHED') return;
-    setTimeout(() => alCambiarSesion(sesion), 0);
-  });
+  // Sin login: se entra directo. No se usan sesiones guardadas, así todos los pedidos
+  // van igual (con la clave pública) y nunca aparece "sesión vencida".
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  mostrar('pantallaApp');
+  escucharCambios();
+  cargarDatos();
 }
 </script>
 </body>
